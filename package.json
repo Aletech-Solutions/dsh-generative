@@ -1,7 +1,7 @@
 {
   "name": "@local/dsh-generative",
-  "version": "0.1.0",
-  "description": "Generative studio for the dsh web UI: images, video, music, voice and 3D from your own ComfyUI server (local GPU), in a Higgsfield-style page.",
+  "version": "0.2.0",
+  "description": "Generative studio for the dsh web UI: images, video, music, voice and 3D from your own ComfyUI server (local GPU), in a Higgsfield-style page with a node Canvas and an MCP server so an LLM can build flows.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -9,8 +9,12 @@
     "./client": "./lib/client.js",
     "./package.json": "./package.json"
   },
+  "bin": {
+    "dsh-generative-mcp": "./bin/generative-mcp.js"
+  },
   "files": [
     "lib",
+    "bin",
     "workflows",
     "scripts",
     "cordis.patch.yml",
@@ -19,11 +23,13 @@
   ],
   "license": "MIT",
   "keywords": [
+    "canvas",
+    "comfyui",
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
-    "comfyui",
-    "generative"
+    "generative",
+    "mcp"
   ],
   "dsh": {
     "bundle": {

@@ -6,6 +6,8 @@ A generative studio page for the [dsh](https://www.npmjs.com/package/@deepseek-a
 
 Pick a model on the left, write a prompt (or press **Enhance** to have a local LLM write it for you), drop in reference images or audio if the tool takes them, and press **Generate**. Jobs queue on ComfyUI, show live progress and land in a gallery you can filter, favourite, reuse, download or delete. Every finished file is also copied to a folder on your disk, so it survives a ComfyUI output cleanup.
 
+Or switch to **Canvas** and chain the tools into a flow, box by box: a prompt feeds an image model, the image becomes the first frame of a video, the video gets upscaled, and one click runs the whole chain in order. An LLM can build these boards for you from a sentence, through the bundled [MCP server](#5-optional-let-an-llm-build-boards-mcp).
+
 ## What it can make
 
 | Tab | Tool | Model | Takes |
@@ -24,6 +26,7 @@ Pick a model on the left, write a prompt (or press **Enhance** to have a local L
 | Audio | Drama 3 | Fish Drama 3 (int8) | acted dialogue, optional voice sample |
 | 3D | Text to 3D | Z-Image Turbo → TripoSplat | prompt; GLB mesh + splat + turntable |
 | 3D | Image to 3D | TripoSplat | one image |
+| Text | LLM Assistant (Canvas only) | your OpenAI-compatible LLM (section 4) | text and up to 2 images; writes prompts, lyrics, scripts, descriptions |
 
 You only need the models for the tools you use. A tool whose models are missing fails with ComfyUI's own error on its card; the others keep working.
 
@@ -40,6 +43,35 @@ You only need the models for the tools you use. A tool whose models are missing 
 
 ![Jobs in the queue with live progress from ComfyUI](docs/screenshots/progress.png)
 *Jobs show their queue position, then each ComfyUI step live, with time left.*
+
+## Canvas: chain tools into a flow
+
+![A canvas: prompts feed Krea, Krea's still is the first frame of an H3 video, the video goes to the upscaler, and a music and a voice branch run beside it](docs/screenshots/canvas.png)
+
+Press **Canvas** at the top of the page. A board is made of boxes (nodes):
+
+- **Prompt**: text you write.
+- **File**: an image, video or audio file. Drop one from your disk, or from the **Assets** drawer of past results.
+- **Model**: any tool from the table above, with its settings on the box and in the side panel.
+- **LLM Assistant**: writes text for the next box, such as an image prompt, lyrics, a voiceover script or a description of an image.
+- **Note**: a sticky note for yourself.
+
+Drag from a box's output dot to another box's input to wire them. Wires only connect where the kinds fit. Text goes into prompts, images into image inputs, and so on, with two shortcuts: a video wired into an image input passes its last frame, and a video wired into an audio input passes its sound. Press ▶ on a model box and the boxes it depends on run first, in order; any of them that already has a result is reused instead of run again. **Run all** at the top runs the whole board (it becomes **Run selected** when boxes are selected). Flows run in the dsh process, not the browser, so a chain keeps going if you close the page. Each box keeps its results: pick one to send downstream, or pin it so later runs don't replace it. Every result also lands in the Studio gallery.
+
+Start from a blank board or a template: *Image → video → upscale*, *Shot + continuation*, *Song with cover art*, *Product → cutout → 3D*, *Characters in a scene* or *Topic → voiceover*. Boards save as you work.
+
+| Do this | To |
+|---|---|
+| Double-click the board, or press **Add** | add a box (type to search, Enter to pick) |
+| Drop a wire on empty board | add a box already wired; the menu lists only what fits |
+| Wheel, or Space + drag, or **H** then drag | pan |
+| Ctrl + wheel, or **+** / **−** | zoom; **F** fits everything |
+| Drag on empty board (**V** mode) | select several boxes; Ctrl+A selects all |
+| Ctrl+C, Ctrl+V, Ctrl+D, Delete | copy, paste, duplicate, delete |
+| Ctrl+Z, Ctrl+Y | undo, redo, including changes an assistant made |
+| Enter | run the selected boxes |
+
+In Studio, finished videos have an **Extend** button that takes their last frame into Image to video, and LLM results show as text cards under the **Text** filter.
 
 ## Requirements
 
@@ -211,6 +243,56 @@ llama-server -m Qwen3-VL-8B-Instruct-Q4_K_M.gguf --mmproj mmproj-Qwen3-VL-8B-Ins
 
 Then set `llmUrl` to `http://<host>:8080/v1`. Without a server, Enhance shows "Prompt helper unavailable" and everything else works as normal. If the LLM's answer for H3 comes back in the wrong shape, the plugin rebuilds the block format itself rather than send a broken prompt.
 
+## 5. Optional: let an LLM build boards (MCP)
+
+`bin/generative-mcp.js` is an MCP server that lets an LLM build, change and run canvases from plain language. Ask your assistant for "a 6 s video of a red fox at dawn with sound, upscaled, plus a calm piano track" and it picks the models, writes the prompts, adds the boxes and wires them. The new board opens in **Generative › Canvas** while you watch. When the assistant changes the board you have open, the change shows up live with a note, and Ctrl+Z undoes it.
+
+| Tool | What it does |
+|---|---|
+| `list_models` | Node types, every model with its inputs, output and allowed settings, the wiring rules and the templates. The assistant calls this first. |
+| `list_canvases` | Your boards, and which one is open or was built last. |
+| `get_canvas` | One board as the assistant sees it: boxes, prompts, settings, wires, run status, results (file paths and LLM text), and what is still missing. |
+| `create_canvas` | A new board from boxes and wires (laid out automatically), or from a template. It can run the board straight away. |
+| `edit_canvas` | Add, update or remove boxes and wires, or rename a board, in one step. Without an id it edits the board you have open. |
+| `run_canvas` | Run a board or some of its boxes, optionally waiting up to 10 minutes for the results. |
+| `stop_canvas` | Stop a running board. |
+
+The server checks what the LLM sends before it touches the board: unknown models, unknown settings, values outside a slider's range (clamped), wires whose kinds don't fit, loops, and prompts that are still empty. It answers with warnings the LLM can act on. File boxes accept local paths and upload them for you. The open page and the assistant never overwrite each other. Every save carries a revision, and a stale save is reloaded instead of applied.
+
+The server has no dependencies and needs Node 18+. It talks to the plugin's routes in your running dsh, so run it on the same machine as dsh. `GENERATIVE_URL` points at dsh's web server and defaults to `http://127.0.0.1:3080`.
+
+**In dsh**, add it to your web profile's `cordis.patch.yml` (`~/.dsh/profiles/web/cordis.patch.yml`). If the file already has a `- insert:` list, add the entry to it:
+
+```yaml
+- insert:
+    - id: mcp-generative
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: generative
+        transport: stdio
+        command: node
+        args: [ '/path/to/dsh-generative/bin/generative-mcp.js' ]
+        env:
+          GENERATIVE_URL: 'http://127.0.0.1:3080'
+        failOnStartupError: false
+```
+
+dsh picks the change up on its own; `dsh --dump-config` shows whether it composed.
+
+**In other clients**, use the same command. For example, Claude Code:
+
+```sh
+claude mcp add generative -e GENERATIVE_URL=http://127.0.0.1:3080 -- node /path/to/dsh-generative/bin/generative-mcp.js
+```
+
+or any client that takes a JSON config:
+
+```json
+{ "mcpServers": { "generative": { "command": "node", "args": ["/path/to/dsh-generative/bin/generative-mcp.js"], "env": { "GENERATIVE_URL": "http://127.0.0.1:3080" } } } }
+```
+
+It works with local models that support tool calls. It was tested with Qwen through llama.cpp, which built and then edited a board from a single request each time.
+
 ## How it works
 
 ```
@@ -219,15 +301,19 @@ browser (dsh web)                dsh host process                    your GPU ma
 │ lib/client.js    │ ───────────────────▶ │ lib/index.js     │ ─────────────────▶ │ ComfyUI  │
 │ Generative page  │ ◀─────────────────── │ jobs, uploads,   │ ◀───────────────── │ :8188    │
 └──────────────────┘   live job updates   │ copies outputs   │   progress, files   └──────────┘
-                                          │ lib/tools.js     │ ─ /chat/completions ▶ llama.cpp (Enhance)
+      MCP client (any LLM) ─ stdio ─▶ bin/generative-mcp.js ─ HTTP ─▶ │ canvases, flows  │
+                                          │ lib/tools.js     │ ─ /chat/completions ▶ llama.cpp (Enhance, LLM box)
                                           │ lib/prompting.js │ ─ uv run ──────────▶ Kokoro (local CPU)
                                           └──────────────────┘
 ```
 
 | File | Role |
 |---|---|
-| `lib/index.js` | Host half. Routes under `/generative/api` (catalog, status, jobs, run, upload, cancel, delete, favourite, enhance) and `/generative/file`. Loads a workflow, sets its inputs, uploads reference files to ComfyUI, queues it, follows progress over ComfyUI's WebSocket (with a `/queue` + `/history` check for missed events) and copies the outputs. Jobs are kept in `jobs.json` (last 600). |
-| `lib/tools.js` | The 14 tools: form fields for the page, and a `build()` that picks a workflow and lists the node inputs to set. |
+| `lib/index.js` | Host half. Routes under `/generative/api` (catalog, status, jobs, run, upload, cancel, delete, favourite, enhance, canvases, flows) and `/generative/file`; the full list is at the top of the file. Loads a workflow, sets its inputs, uploads reference files to ComfyUI, queues it, follows progress over ComfyUI's WebSocket (with a `/queue` + `/history` check for missed events) and copies the outputs. Runs canvas flows in dependency order. Jobs are kept in `jobs.json` (last 600), canvases in `canvases/`. |
+| `lib/tools.js` | The 15 tools: form fields for the page, the inputs each one takes, and a `build()` that picks a workflow and lists the node inputs to set. |
+| `lib/builder.js` | Turns a description of boxes and wires (from the MCP server) into a checked, laid-out canvas. |
+| `lib/templates.js` | The six starter boards. |
+| `bin/generative-mcp.js` | The MCP server (section 5). |
 | `lib/prompting.js` | Enhance: reads what you gave it (references, quoted dialogue, lyrics, language) and asks the LLM for the right format per tool. |
 | `lib/client.js` | The page itself, plain `React.createElement`, no build step. |
 | `workflows/` | ComfyUI API workflows, one folder per tool family. |
