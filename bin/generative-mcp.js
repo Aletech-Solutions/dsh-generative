@@ -13,6 +13,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { basename, isAbsolute, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
+import { DISCONNECT_SCHEMA, EDGE_SCHEMA, NODE_SCHEMA, UPDATE_SCHEMA } from '../lib/assistant.js'
 
 const BASE = (process.env.GENERATIVE_URL || 'http://127.0.0.1:3080').replace(/\/+$/, '')
 const VERSION = '0.2.0'
@@ -68,31 +69,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const busy = (summary) => summary.nodes.some((n) => ['queued', 'running', 'waiting for inputs', 'preparing'].includes(n.status))
 
 // ── tools ────────────────────────────────────────────────────────────────────
-const NODE_SCHEMA = {
-  type: 'object',
-  properties: {
-    key: { type: 'string', description: 'Your own short name for this node (e.g. "idea", "still", "clip"); wires refer to it.' },
-    type: { type: 'string', enum: ['prompt', 'ref', 'model', 'llm', 'note'], description: 'prompt = text you write; ref = a file; model = a generator; llm = the LLM Assistant (writes text); note = a sticky note.' },
-    model: { type: 'string', description: 'For type model: a model id from list_models (e.g. krea2, h3-i2v, ace-step).' },
-    text: { type: 'string', description: 'For prompt and note: the text. Write prompts in full, vivid detail.' },
-    prompt: { type: 'string', description: 'For model and llm: their own prompt, added after any wired text.' },
-    settings: { type: 'object', description: 'For model and llm: settings by key, values from list_models (e.g. {"aspect": "16:9", "duration": 6}; llm: {"preset": "lyrics", "instruction": "..."}).' },
-    file: { type: 'string', description: 'For ref: absolute path of an image, video or audio file on this machine; it is uploaded for you.' },
-    kind: { type: 'string', enum: ['image', 'video', 'audio'], description: 'For an empty ref (no file): what the user should drop on it.' },
-    color: { type: 'string', enum: ['yellow', 'green', 'blue', 'pink'], description: 'For note.' },
-  },
-  required: ['key', 'type'],
-}
-const EDGE_SCHEMA = {
-  type: 'object',
-  properties: {
-    from: { type: 'string', description: 'Source node: a key from this call or an existing node id.' },
-    to: { type: 'string', description: 'Target node: a key from this call or an existing node id.' },
-    input: { type: 'string', description: 'Optional input of the target: id (text, ref0, ref1, lyrics) or label (e.g. "End frame"). Left out, the first free input that fits is used.' },
-  },
-  required: ['from', 'to'],
-}
-
 const TOOLS = [
   {
     name: 'list_models',
@@ -152,24 +128,9 @@ const TOOLS = [
         name: { type: 'string', description: 'New title.' },
         add_nodes: { type: 'array', items: NODE_SCHEMA },
         connect: { type: 'array', items: EDGE_SCHEMA, description: 'Wires to add. A wire into a single-slot input replaces the old one.' },
-        update: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              node: { type: 'string', description: 'Node id (or a key from add_nodes).' },
-              text: { type: 'string' }, prompt: { type: 'string' }, model: { type: 'string' },
-              settings: { type: 'object', description: 'Merged into the current settings.' },
-              file: { type: 'string', description: 'For ref: a new file path.' },
-            },
-            required: ['node'],
-          },
-        },
+        update: { type: 'array', items: UPDATE_SCHEMA },
         remove: { type: 'array', items: { type: 'string' }, description: 'Node ids to delete (their wires go too).' },
-        disconnect: {
-          type: 'array',
-          items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, input: { type: 'string' } }, required: ['to'] },
-        },
+        disconnect: { type: 'array', items: DISCONNECT_SCHEMA },
         run: { type: 'boolean', description: 'Run the nodes you added or updated afterwards (plus any input without a result). Default false.' },
       },
     },

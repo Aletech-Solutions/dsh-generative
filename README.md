@@ -6,7 +6,7 @@ A generative studio page for the [dsh](https://www.npmjs.com/package/@deepseek-a
 
 Pick a model on the left, write a prompt (or press **Enhance** to have a local LLM write it for you), drop in reference images or audio if the tool takes them, and press **Generate**. Jobs queue on ComfyUI, show live progress and land in a gallery you can filter, favourite, reuse, download or delete. Every finished file is also copied to a folder on your disk, so it survives a ComfyUI output cleanup.
 
-Or switch to **Canvas** and chain the tools into a flow, box by box: a prompt feeds an image model, the image becomes the first frame of a video, the video gets upscaled, and one click runs the whole chain in order. An LLM can build these boards for you from a sentence, through the bundled [MCP server](#5-optional-let-an-llm-build-boards-mcp).
+Or switch to **Canvas** and chain the tools into a flow, box by box: a prompt feeds an image model, the image becomes the first frame of a video, the video gets upscaled, and one click runs the whole chain in order. You don't have to wire it yourself: describe the flow in a sentence and your local LLM builds the board, right in the page or from any assistant through the bundled [MCP server](#5-optional-let-an-llm-build-boards-mcp).
 
 ## What it can make
 
@@ -46,7 +46,7 @@ You only need the models for the tools you use. A tool whose models are missing 
 
 ## Canvas: chain tools into a flow
 
-![A canvas: prompts feed Krea, Krea's still is the first frame of an H3 video, the video goes to the upscaler, and a music and a voice branch run beside it](docs/screenshots/canvas.png)
+![A canvas the LLM built from one sentence: an idea feeds the LLM Assistant, which writes lyrics for ACE-Step; a style prompt sets the sound; a cover prompt feeds Krea. The Ask bar at the bottom takes the next request.](docs/screenshots/canvas.png)
 
 Press **Canvas** at the top of the page. A board is made of boxes (nodes):
 
@@ -60,6 +60,10 @@ Drag from a box's output dot to another box's input to wire them. Wires only con
 
 Start from a blank board or a template: *Image → video → upscale*, *Shot + continuation*, *Song with cover art*, *Product → cutout → 3D*, *Characters in a scene* or *Topic → voiceover*. Boards save as you work.
 
+**Ask your LLM to build it.** Type what you want in the bar at the bottom of a board, or on the Canvas home page for a new board: "a 6 s video of a red fox at dawn with sound, then upscale it". Your LLM picks the models, writes the prompts, sets the settings you mention and wires the boxes. **Build** (Enter) only builds; **Build & run** (Ctrl+Enter) also runs what it built or changed. On a board that already has boxes it changes what is there ("make it night", "add a British voiceover", "use 9:16"), and the whole change is one Ctrl+Z. A question such as "what will this make?" gets an answer instead of a change. In testing, a request took 6–15 s with a local 35B mixture-of-experts model. It needs the LLM server from section 4, with tool calls switched on.
+
+**Improve a prompt.** The wand on a prompt box (or **Improve** in the side panel) has your LLM rewrite the text for the model it feeds: the block format for H3 video, style tags for ACE-Step (plus lyrics, when the song has none yet), a cleaner script for a voice, an edit instruction for Qwen when images are wired into it. It looks at the images wired into that model. Ctrl+Z undoes it.
+
 | Do this | To |
 |---|---|
 | Double-click the board, or press **Add** | add a box (type to search, Enter to pick) |
@@ -70,6 +74,7 @@ Start from a blank board or a template: *Image → video → upscale*, *Shot + c
 | Ctrl+C, Ctrl+V, Ctrl+D, Delete | copy, paste, duplicate, delete |
 | Ctrl+Z, Ctrl+Y | undo, redo, including changes an assistant made |
 | Enter | run the selected boxes |
+| Enter / Ctrl+Enter in the Ask bar | build / build and run |
 
 In Studio, finished videos have an **Extend** button that takes their last frame into Image to video, and LLM results show as text cards under the **Text** filter.
 
@@ -234,16 +239,18 @@ Open **Generative** in dsh, pick **Krea 2 Turbo**, type a prompt and press **Gen
 
 ## 4. Optional: Enhance with a local LLM
 
-Enhance turns a rough idea into the prompt format each tool wants: the block format for H3 video, an edit instruction for Qwen with references, tags plus lyrics for ACE-Step, and stage cues for Drama 3. Any OpenAI-compatible server works. With llama.cpp and a vision model:
+Enhance turns a rough idea into the prompt format each tool wants: the block format for H3 video, an edit instruction for Qwen with references, tags plus lyrics for ACE-Step, and stage cues for Drama 3. The same server powers the canvas: the LLM Assistant box, **Improve** and the **Ask** bar. Any OpenAI-compatible server works; the Ask bar also needs tool calls, which llama.cpp turns on with `--jinja`. With llama.cpp and a vision model:
 
 ```sh
 llama-server -m Qwen3-VL-8B-Instruct-Q4_K_M.gguf --mmproj mmproj-Qwen3-VL-8B-Instruct-f16.gguf \
-  --host 0.0.0.0 --port 8080 -c 16384 -ngl 99
+  --host 0.0.0.0 --port 8080 -c 16384 -ngl 99 --jinja
 ```
 
-Then set `llmUrl` to `http://<host>:8080/v1`. Without a server, Enhance shows "Prompt helper unavailable" and everything else works as normal. If the LLM's answer for H3 comes back in the wrong shape, the plugin rebuilds the block format itself rather than send a broken prompt.
+Then set `llmUrl` to `http://<host>:8080/v1`. A bigger model builds better boards. Without a server, Enhance shows "Prompt helper unavailable" and everything else works as normal. If the LLM's answer for H3 comes back in the wrong shape, the plugin rebuilds the block format itself rather than send a broken prompt.
 
 ## 5. Optional: let an LLM build boards (MCP)
+
+The canvas Ask bar needs nothing extra. This section is for building boards from an assistant outside the page, such as a dsh chat, Claude Code or any other MCP client.
 
 `bin/generative-mcp.js` is an MCP server that lets an LLM build, change and run canvases from plain language. Ask your assistant for "a 6 s video of a red fox at dawn with sound, upscaled, plus a calm piano track" and it picks the models, writes the prompts, adds the boxes and wires them. The new board opens in **Generative › Canvas** while you watch. When the assistant changes the board you have open, the change shows up live with a note, and Ctrl+Z undoes it.
 
@@ -302,7 +309,7 @@ browser (dsh web)                dsh host process                    your GPU ma
 │ Generative page  │ ◀─────────────────── │ jobs, uploads,   │ ◀───────────────── │ :8188    │
 └──────────────────┘   live job updates   │ copies outputs   │   progress, files   └──────────┘
       MCP client (any LLM) ─ stdio ─▶ bin/generative-mcp.js ─ HTTP ─▶ │ canvases, flows  │
-                                          │ lib/tools.js     │ ─ /chat/completions ▶ llama.cpp (Enhance, LLM box)
+                                          │ lib/tools.js     │ ─ /chat/completions ▶ llama.cpp (Enhance, Improve, Ask, LLM box)
                                           │ lib/prompting.js │ ─ uv run ──────────▶ Kokoro (local CPU)
                                           └──────────────────┘
 ```
@@ -311,7 +318,8 @@ browser (dsh web)                dsh host process                    your GPU ma
 |---|---|
 | `lib/index.js` | Host half. Routes under `/generative/api` (catalog, status, jobs, run, upload, cancel, delete, favourite, enhance, canvases, flows) and `/generative/file`; the full list is at the top of the file. Loads a workflow, sets its inputs, uploads reference files to ComfyUI, queues it, follows progress over ComfyUI's WebSocket (with a `/queue` + `/history` check for missed events) and copies the outputs. Runs canvas flows in dependency order. Jobs are kept in `jobs.json` (last 600), canvases in `canvases/`. |
 | `lib/tools.js` | The 15 tools: form fields for the page, the inputs each one takes, and a `build()` that picks a workflow and lists the node inputs to set. |
-| `lib/builder.js` | Turns a description of boxes and wires (from the MCP server) into a checked, laid-out canvas. |
+| `lib/builder.js` | Turns a description of boxes and wires (from the Ask bar or the MCP server) into a checked, laid-out canvas. |
+| `lib/assistant.js` | What an LLM reads and calls to build boards: the node and wire schemas (shared with the MCP server), a compact model guide, the Ask and Improve instructions. |
 | `lib/templates.js` | The six starter boards. |
 | `bin/generative-mcp.js` | The MCP server (section 5). |
 | `lib/prompting.js` | Enhance: reads what you gave it (references, quoted dialogue, lyrics, language) and asks the LLM for the right format per tool. |
