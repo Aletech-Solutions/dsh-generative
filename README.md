@@ -14,6 +14,8 @@ Or switch to **Canvas** and chain the tools into a flow, box by box: a prompt fe
 |---|---|---|---|
 | Image | Krea 2 Turbo | Krea 2 (fp8) | prompt, optional style reference image |
 | Image | Qwen-Image 2.1 | Qwen-Image 2.1 (int8) | prompt, or 1–2 images to edit; optional LoRA |
+| Image | FLUX.2 [dev] | FLUX.2 dev (fp8): Turbo LoRA (8 steps) or full pass (20 steps) | prompt |
+| Image | Ideogram 4 | Ideogram 4 (int8, two UNETs) | prompt; best at legible text such as posters and signs |
 | Image | Upscale image | SeedVR2 3B (GGUF) | one image |
 | Image | Remove background | BiRefNet | one image |
 | Video | Text to video | MiniMax H3 FastH3 (8 steps) | prompt; video comes **with audio** |
@@ -28,7 +30,7 @@ Or switch to **Canvas** and chain the tools into a flow, box by box: a prompt fe
 | 3D | Image to 3D | TripoSplat | one image |
 | Text | LLM Assistant (Canvas only) | your OpenAI-compatible LLM (section 4) | text and up to 2 images; writes prompts, lyrics, scripts, descriptions |
 
-You only need the models for the tools you use. A tool whose models are missing fails with ComfyUI's own error on its card; the others keep working.
+You only need the models for the tools you use. FLUX.2 and Ideogram 4 list the files they need, so when your ComfyUI lacks one of them the tool shows **Needs models** with the missing file names, and your LLM won't put it on a board. Any other tool with missing models fails with ComfyUI's own error on its card, which names the file. Either way, the other tools keep working.
 
 <table>
 <tr>
@@ -85,8 +87,8 @@ In Studio, finished videos have an **Extend** button that takes their last frame
   - images, music, upscaling and 3D are comfortable on 12–16 GB of VRAM;
   - the H3 video tools need 16 GB of VRAM and about 32 GB of system RAM;
   - Drama 3 needs about 48 GB of system RAM (the plugin frees ComfyUI's memory before it runs).
-- Optional: **[uv](https://docs.astral.sh/uv/)** on the dsh machine, for the Kokoro voice tool (it downloads its ~340 MB model on first use).
-- Optional: an **OpenAI-compatible LLM server** (llama.cpp's `llama-server` is ideal) for the **Enhance** button. Use a vision model if you want it to look at your reference images.
+- Optional: **[uv](https://docs.astral.sh/uv/)** 0.6 or newer on the dsh machine, for the Kokoro voice tool. The first run installs its two pinned Python packages from the committed lock file and downloads the ~340 MB model, which is checked against a sha256. After that it needs no network.
+- Optional: an **OpenAI-compatible LLM server** (llama.cpp's `llama-server` is ideal) for **Enhance**, **Improve**, the canvas **Ask** bar and the LLM Assistant box. Use a vision model if you want it to look at your reference images.
 
 ## 1. Install the plugin
 
@@ -112,12 +114,15 @@ Create `~/.dsh/generative/config.json`:
 | Setting | Environment variable | Default | What it is |
 |---|---|---|---|
 | `comfyUrl` | `COMFY_URL` | `http://127.0.0.1:8188` | Your ComfyUI server |
-| `llmUrl` | `GENERATIVE_LLM_URL` | `http://127.0.0.1:8080/v1` | LLM used by Enhance (`/chat/completions`) |
-| `outDir` | `GENERATIVE_OUT_DIR` | `~/.dsh/generative/outputs` | Where finished files are copied, one folder per day |
-| `skillsDir` | `GENERATIVE_SKILLS_DIR` | *(empty: use the bundled workflows)* | Advanced: read `<skill>/workflows/*.api.json` from your own folder instead |
-| | `GENERATIVE_STATE_DIR` | `~/.dsh/generative` | Job list, uploads and this config file |
+| `llmUrl` | `GENERATIVE_LLM_URL` | `http://127.0.0.1:8080/v1` | OpenAI-compatible LLM server (`/chat/completions`) for Enhance, Improve, Ask and the LLM Assistant |
+| `llmModel` | `GENERATIVE_LLM_MODEL` | *(empty: the server picks)* | The model those requests ask for. The picker on the page overrides it for your browser. Set it when the server holds several models, or when it answers a request without a model with an empty reply (vLLM does) |
+| `videoUnet` | `GENERATIVE_VIDEO_UNET` | *(empty: the workflows' own loaders)* | `gguf` loads the H3 video models as Q4 GGUF files, for a 16 GB card. See [3.6](#36-optional-gguf-video-models-for-a-16-gb-card) |
+| `outDir` | `GENERATIVE_OUT_DIR` | `<state dir>/outputs` | Where finished files are copied, one folder per day |
+| `skillsDir` | `GENERATIVE_SKILLS_DIR` | *(empty: use the bundled workflows)* | Advanced: read `<skill>/workflows/*.api.json` from your own folder instead. A workflow missing there comes from the bundled copy |
+| | `GENERATIVE_STATE_DIR` | `$DSH_HOME/generative` | Job list, uploads, canvases and this config file |
+| | `DSH_HOME` | `~/.dsh` | dsh's own home. The state folder lives under it unless `GENERATIVE_STATE_DIR` says otherwise |
 
-Environment variables win over the file. Restart dsh after a change. The status chip at the top of the page turns green with your GPU's name and VRAM when ComfyUI answers.
+Environment variables win over the file. Restart dsh after a change. The status chip at the top of the page turns green with your GPU's name and VRAM when ComfyUI answers. `GET /generative/api/status` also reports the LLM server and default model, the video mode, and the files each tool is missing.
 
 ## 3. Set up your own ComfyUI server
 
@@ -162,6 +167,7 @@ Most nodes ship with ComfyUI. Four tools need an extra pack. Install them from *
 | [numz/ComfyUI-SeedVR2_VideoUpscaler](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler) | Upscale image, Upscale video |
 | [1038lab/ComfyUI-QwenTTS](https://github.com/1038lab/ComfyUI-QwenTTS) | Voice clone (downloads its own weights on first run) |
 | [PedroMarinhoDev/ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3) | Drama 3 |
+| [city96/ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) | Only with `videoUnet: "gguf"` ([3.6](#36-optional-gguf-video-models-for-a-16-gb-card)) |
 
 Restart ComfyUI after installing.
 
@@ -185,6 +191,25 @@ Put each file in the folder shown, under `ComfyUI/models/`. The quickest way to 
 | `text_encoders` | `qwen3vl_8b_int8_convrot.safetensors` | 8.8 GB |
 | `vae` | `qwen_image_2.1_vae_bf16.safetensors` | 645 MB |
 | `loras` | optional: `qwen-image-2.1-consistency.safetensors` and any other LoRA named in `lib/tools.js` (`QWEN_LORAS`) | |
+
+**FLUX.2 [dev]** (`workflows/flux2/`)
+| Folder | File | Size |
+|---|---|---|
+| `diffusion_models` | `flux2_dev_fp8mixed.safetensors` | 33 GB |
+| `text_encoders` | `mistral_3_small_flux2_fp8.safetensors` (the bf16 file is 33 GB; fp4 needs a Blackwell card) | 17 GB |
+| `vae` | `flux2-vae.safetensors` (shared with TripoSplat and Ideogram 4) | 321 MB |
+| `loras` | `Flux_2-Turbo-LoRA_comfyui.safetensors` (the Turbo pass only) | 2.6 GB |
+
+**Ideogram 4** (`workflows/ideogram4/`)
+| Folder | File | Size |
+|---|---|---|
+| `diffusion_models` | `ideogram4_int8_convrot.safetensors` | 8.9 GB |
+| `diffusion_models` | `ideogram4_unconditional_int8_convrot.safetensors` (the CFG pass) | 8.9 GB |
+| `text_encoders` | `qwen3vl_8b_fp8_scaled.safetensors` | 9.9 GB |
+| `vae` | `flux2-vae.safetensors` | 321 MB |
+| `loras` | `ideogram4_gray_screen_bypass.safetensors` (applied at −0.5) | |
+
+Ideogram 4 can return a flat grey frame on some seeds. The tool already avoids the known causes: it defaults to 9:16 (1:1 came out grey on every seed tested), runs the bypass LoRA, and turns your sentence into the JSON caption the model reads, with quoted words and asked-for CAPITALS set as text. If a frame still comes out grey, change the seed.
 
 **Upscale image / video** (`workflows/seedvr2-upscale/`)
 | Folder | File | Size |
@@ -237,6 +262,16 @@ Using different files (a GGUF instead of fp8, a smaller text encoder)? Load the 
 
 Open **Generative** in dsh, pick **Krea 2 Turbo**, type a prompt and press **Generate**. The card shows the queue position, then each ComfyUI node as it runs, then the image. If it fails, the card shows ComfyUI's error, usually a missing model or node pack with its name.
 
+### 3.6 Optional: GGUF video models for a 16 GB card
+
+The H3 video workflows name int8 models of 20–21 GB. ComfyUI can run them on a 16 GB card by offloading part of the model to system RAM, which needs plenty of RAM and is slower. The same pruned models also exist as Q4 GGUF files of 10.6–12.7 GB, which fit in VRAM. To use them:
+
+1. Install [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF).
+2. Put these files in `ComfyUI/models/unet/`: `fastvideo_fasth3_8step_v2_pruned-Q4_K_M.gguf` (Text to video, Image to video Fast), `minimax_h3_fl2va_pruned-Q4_K.gguf` (Image to video Quality) and `minimax_h3_ref2va_pruned-Q4_K.gguf` (Reference to video, which uses it already).
+3. Set `"videoUnet": "gguf"` in `config.json` (or `GENERATIVE_VIDEO_UNET=gguf`) and restart dsh.
+
+Before each video job, the plugin swaps those loaders for ComfyUI-GGUF's `UnetLoaderGGUF`, so one node pack serves every video tool. Image, audio and 3D graphs are left alone. Without the setting, every graph goes to ComfyUI unchanged.
+
 ## 4. Optional: Enhance with a local LLM
 
 Enhance turns a rough idea into the prompt format each tool wants: the block format for H3 video, an edit instruction for Qwen with references, tags plus lyrics for ACE-Step, and stage cues for Drama 3. The same server powers the canvas: the LLM Assistant box, **Improve** and the **Ask** bar. Any OpenAI-compatible server works; the Ask bar also needs tool calls, which llama.cpp turns on with `--jinja`. With llama.cpp and a vision model:
@@ -247,6 +282,8 @@ llama-server -m Qwen3-VL-8B-Instruct-Q4_K_M.gguf --mmproj mmproj-Qwen3-VL-8B-Ins
 ```
 
 Then set `llmUrl` to `http://<host>:8080/v1`. A bigger model builds better boards. Without a server, Enhance shows "Prompt helper unavailable" and everything else works as normal. If the LLM's answer for H3 comes back in the wrong shape, the plugin rebuilds the block format itself rather than send a broken prompt.
+
+**Which model.** When the server lists its models (`GET <llmUrl>/models`), a picker appears next to **Enhance** and in the canvas **Ask** bar. Your choice is remembered in the browser and sent with Enhance, Improve, Ask and LLM Assistant runs. **LLM: default** asks for `llmModel` from the config, or for no model at all, which suits a llama.cpp server that holds one model. Servers that answer a request without a model with an empty reply, such as vLLM, need a model picked there or set in `llmModel`. When a request goes wrong, the error names the model it asked for, and a timeout names the server address it waited on.
 
 ## 5. Optional: let an LLM build boards (MCP)
 
@@ -300,6 +337,14 @@ or any client that takes a JSON config:
 
 It works with local models that support tool calls. It was tested with Qwen through llama.cpp, which built and then edited a board from a single request each time.
 
+## Running dsh under a service account
+
+If dsh runs as a system service (its own user, perhaps behind a reverse proxy) rather than in your terminal:
+
+- **State.** The job list, uploads and canvases go to `$DSH_HOME/generative`, under dsh's own home, which a deployment keeps writable. Set `GENERATIVE_STATE_DIR` to put them somewhere else.
+- **Reverse proxy.** The routes only answer loopback hosts and the hosts dsh was started with `--trusted-host <host>`. The plugin checks that list on every request, so start dsh with your public host name if a proxy forwards the `Host` header. A host that isn't on the list gets 403.
+- **Kokoro.** `uv` is looked up in the account's `~/.local/bin`, then in `$DSH_HOME/.local/bin`, then on `PATH`. If the account's HOME is read-only, the voice process gets its own HOME in `<state dir>/kokoro-home` for uv's cache, the Python environment and the model files. On a normal desktop it keeps your HOME, so what you already downloaded is reused. A missing `uv` shows up on the card as "uv not found".
+
 ## How it works
 
 ```
@@ -317,7 +362,7 @@ browser (dsh web)                dsh host process                    your GPU ma
 | File | Role |
 |---|---|
 | `lib/index.js` | Host half. Routes under `/generative/api` (catalog, status, jobs, run, upload, cancel, delete, favourite, enhance, canvases, flows) and `/generative/file`; the full list is at the top of the file. Loads a workflow, sets its inputs, uploads reference files to ComfyUI, queues it, follows progress over ComfyUI's WebSocket (with a `/queue` + `/history` check for missed events) and copies the outputs. Runs canvas flows in dependency order. Jobs are kept in `jobs.json` (last 600), canvases in `canvases/`. |
-| `lib/tools.js` | The 15 tools: form fields for the page, the inputs each one takes, and a `build()` that picks a workflow and lists the node inputs to set. |
+| `lib/tools.js` | The 17 tools: form fields for the page, the inputs each one takes, the model files some of them declare, and a `build()` that picks a workflow and lists the node inputs to set. Also the seed range and the GGUF video rewrite. |
 | `lib/builder.js` | Turns a description of boxes and wires (from the Ask bar or the MCP server) into a checked, laid-out canvas. |
 | `lib/assistant.js` | What an LLM reads and calls to build boards: the node and wire schemas (shared with the MCP server), a compact model guide, the Ask and Improve instructions. |
 | `lib/templates.js` | The six starter boards. |
@@ -325,18 +370,39 @@ browser (dsh web)                dsh host process                    your GPU ma
 | `lib/prompting.js` | Enhance: reads what you gave it (references, quoted dialogue, lyrics, language) and asks the LLM for the right format per tool. |
 | `lib/client.js` | The page itself, plain `React.createElement`, no build step. |
 | `workflows/` | ComfyUI API workflows, one folder per tool family. |
-| `scripts/kokoro_tts.py` | Kokoro-82M ONNX text to speech, run with `uv run --script`. |
+| `scripts/kokoro_tts.py` | Kokoro-82M ONNX text to speech, run with `uv run --script --frozen` from its lock file, `kokoro_tts.py.lock`. |
+| `tests/` | `npm test`: the request fence, the state folder, the LLM model choice and timeouts, seeds, the GGUF rewrite, Kokoro, the FLUX.2 and Ideogram 4 graphs, and the missing-model check. Everything runs against fakes, with no network. |
 | `cordis.patch.yml` | Mounts the host half into dsh. |
 
-The routes only answer requests from loopback hosts and the same origin, like dsh's own media preview, so other machines on your network can't drive your GPU through dsh.
+The routes only answer requests from loopback hosts (plus any host dsh was started with `--trusted-host`) and from the same origin, like dsh's own media preview, so other machines on your network can't drive your GPU through dsh.
 
 ## Troubleshooting
 
 - **"ComfyUI offline" chip**: hover it to see the URL it's trying. Run `curl <comfyUrl>/system_stats` from the dsh machine. If that fails, check `--listen` and your firewall.
 - **"Value not in list" or "missing node type" on a card**: a model file or node pack from section 3 is missing. The error names it.
+- **A tool shows "Needs models"**: ComfyUI doesn't list one of the files it needs. The tool's panel names each file and folder. Once the files are in place, the tool unlocks within a minute.
+- **"Seed must be a whole number between 0 and 4294967295"**: every seed stays in that range, because the SeedVR2 upscaler accepts nothing larger. Clear the seed field for a random one. Seeds reused from jobs made before 0.3.0 can be too large.
+- **Enhance says "returned nothing and no model is chosen"**: the LLM server wants a model name. Pick one next to Enhance or set `llmModel`.
+- **"timeout: http://…"**: the LLM server at that address gave no answer within the limit (3 minutes for Enhance and Improve, 4 for Ask).
+- **Every request answers 403 behind a proxy**: start dsh with `--trusted-host <your host>`; see [Running dsh under a service account](#running-dsh-under-a-service-account).
 - **Out of memory on video**: close other GPU apps and try a shorter duration or a smaller aspect ratio. H3 needs the full 16 GB.
-- **Kokoro fails**: install `uv`, then check it can reach GitHub once to download the model.
+- **Kokoro fails**: install `uv` (0.6 or newer). The first run needs to reach PyPI and GitHub once to install the pinned packages and download the model. "sha256 mismatch" means the download was broken or changed, and the file was deleted. Run it again.
 - **A tool stopped working after you edited a workflow**: the node ids changed. Put them back or update `build()` in `lib/tools.js`.
+
+## Development
+
+```sh
+npm test            # every tests/test-*.mjs, each in its own node process
+node tests/run.mjs seed   # only the files whose name contains "seed"
+```
+
+The tests need Node 22+ and `python3` (for the Kokoro download check). They start the host half on a fake dsh context and fake ComfyUI and LLM servers, so they run offline and never touch your real state. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+After changing Kokoro's dependencies, regenerate the lock with `uv lock --script scripts/kokoro_tts.py`.
+
+## Credits
+
+Several fixes and the FLUX.2 and Ideogram 4 tools in 0.3.0 come from [wizardeur/dsh-generative](https://github.com/wizardeur/dsh-generative), a fork that runs this plugin on a dsh server deployment. The changelog names each one.
 
 ## License
 
