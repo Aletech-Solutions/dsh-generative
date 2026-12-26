@@ -1,0 +1,38 @@
+{
+  "3": {
+    "class_type": "AILab_Qwen3TTSVoiceDesign_Advanced",
+    "inputs": {
+      "text": "Olá! Esta voz foi criada só com uma descrição.",
+      "instruct": "A warm, low-pitched woman in her fifties, calm and close, slightly husky.",
+      "model_size": "1.7B",
+      "device": "auto",
+      "precision": "bf16",
+      "language": "Portuguese",
+      "max_new_tokens": 2048,
+      "do_sample": true,
+      "top_p": 0.9,
+      "top_k": 50,
+      "temperature": 0.9,
+      "repetition_penalty": 1.05,
+      "attention": "auto",
+      "unload_models": true,
+      "seed": 42
+    },
+    "_meta": {
+      "title": "Design"
+    }
+  },
+  "4": {
+    "class_type": "SaveAudio",
+    "inputs": {
+      "audio": [
+        "3",
+        0
+      ],
+      "filename_prefix": "audio/voice_design"
+    },
+    "_meta": {
+      "title": "Save"
+    }
+  }
+}

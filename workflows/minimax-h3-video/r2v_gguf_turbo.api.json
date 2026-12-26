@@ -2,7 +2,7 @@
   "1": {
     "class_type": "GGUFLoaderKJ",
     "inputs": {
-      "model_name": "minimax_h3_ref2va_pruned-Q4_K.gguf",
+      "model_name": "minimax_h3_ref2va_pruned-Q5_0.gguf",
       "extra_model_name": "none",
       "dequant_dtype": "default",
       "patch_dtype": "default",

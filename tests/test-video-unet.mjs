@@ -5,7 +5,7 @@
  * The int8 video UNETs the bundled workflows name are 20-21 GB, more than a
  * 16 GB card keeps in VRAM. With GENERATIVE_VIDEO_UNET=gguf the host half rewrites the video graphs
  * before submission: an `UNETLoader` naming one of those files becomes
- * ComfyUI-GGUF's `UnetLoaderGGUF` with the Q4 file, and upstream's
+ * ComfyUI-GGUF's `UnetLoaderGGUF` with the Q5 file, and upstream's
  * `GGUFLoaderKJ` (KJNodes) becomes the same loader, so one node pack serves
  * every video tool. Without the setting nothing is rewritten.
  *
@@ -47,27 +47,27 @@ const others = (graph) => Object.fromEntries(Object.entries(graph).filter(([id])
 
 const { adaptVideoUnet, VIDEO_UNET_GGUF } = await import('../lib/tools.js')
 
-// Text to video, and the fast image to video: the 21 GB int8 file becomes its Q4 GGUF.
+// Text to video, and the fast image to video: the 21 GB int8 file becomes its Q5 GGUF.
 for (const rel of [VIDEO[0], VIDEO[1]]) {
   const original = load(rel)
   const graph = adaptVideoUnet(load(rel))
-  want(graph['1'].class_type === 'UnetLoaderGGUF' && same(graph['1'].inputs, { unet_name: 'fastvideo_fasth3_8step_v2_pruned-Q4_K_M.gguf' }),
-    `${rel}: node 1 is UnetLoaderGGUF with the Q4_K_M file (got ${graph['1'].class_type} ${JSON.stringify(graph['1'].inputs)})`)
+  want(graph['1'].class_type === 'UnetLoaderGGUF' && same(graph['1'].inputs, { unet_name: 'fastvideo_fasth3_8step_v2_pruned-Q5_K_M.gguf' }),
+    `${rel}: node 1 is UnetLoaderGGUF with the Q5_K_M file (got ${graph['1'].class_type} ${JSON.stringify(graph['1'].inputs)})`)
   want(same(others(graph), others(original)), `${rel}: every other node is untouched`)
 }
-// Image to video, the quality model: the 20 GB int8 file becomes its Q4 GGUF.
+// Image to video, the quality model: the 20 GB int8 file becomes its Q5 GGUF.
 {
   const rel = VIDEO[2]
   const graph = adaptVideoUnet(load(rel))
-  want(graph['1'].class_type === 'UnetLoaderGGUF' && graph['1'].inputs.unet_name === 'minimax_h3_fl2va_pruned-Q4_K.gguf',
-    `${rel}: node 1 is UnetLoaderGGUF with the fl2va Q4 file (got ${graph['1'].class_type} ${JSON.stringify(graph['1'].inputs)})`)
+  want(graph['1'].class_type === 'UnetLoaderGGUF' && graph['1'].inputs.unet_name === 'minimax_h3_fl2va_pruned-Q5_0.gguf',
+    `${rel}: node 1 is UnetLoaderGGUF with the fl2va Q5 file (got ${graph['1'].class_type} ${JSON.stringify(graph['1'].inputs)})`)
 }
 // Reference to video: the KJNodes loader becomes the same loader, with its pack-only options gone.
 for (const rel of [VIDEO[3], VIDEO[4]]) {
   const original = load(rel)
   const graph = adaptVideoUnet(load(rel))
-  want(graph['1'].class_type === 'UnetLoaderGGUF' && same(graph['1'].inputs, { unet_name: 'minimax_h3_ref2va_pruned-Q4_K.gguf' }),
-    `${rel}: node 1 is UnetLoaderGGUF with the ref2va Q4 file (got ${graph['1'].class_type} ${JSON.stringify(graph['1'].inputs)})`)
+  want(graph['1'].class_type === 'UnetLoaderGGUF' && same(graph['1'].inputs, { unet_name: 'minimax_h3_ref2va_pruned-Q5_0.gguf' }),
+    `${rel}: node 1 is UnetLoaderGGUF with the ref2va Q5 file (got ${graph['1'].class_type} ${JSON.stringify(graph['1'].inputs)})`)
   want(graph['2']?.class_type === 'LoraLoaderModelOnly' && same(graph['2'].inputs, original['2'].inputs), `${rel}: the LoRA node is untouched`)
 }
 // Every video workflow ends with exactly one GGUF loader and none of the original ones.
@@ -116,7 +116,7 @@ for (const rel of VIDEO) {
   want(status.status === 200 && status.body?.videoUnet === 'gguf', `status names the video UNET mode (got ${status.status} ${JSON.stringify(status.body?.videoUnet)})`)
   const run = await call('/generative/api/run', { tool: 'h3-t2v', prompt: 'a red fox in snow', params: { duration: 2 } })
   want(run.status === 200 && run.body?.jobs?.[0]?.status !== 'error', `the text to video job is accepted (got ${run.status} ${JSON.stringify(run.body?.error ?? run.body?.jobs?.[0]?.error)})`)
-  want(sent.length === 1 && sent[0]['1']?.class_type === 'UnetLoaderGGUF', `the graph posted to ComfyUI loads the Q4 GGUF (posted ${sent.length}, node 1 is ${sent[0]?.['1']?.class_type})`)
+  want(sent.length === 1 && sent[0]['1']?.class_type === 'UnetLoaderGGUF', `the graph posted to ComfyUI loads the Q5 GGUF (posted ${sent.length}, node 1 is ${sent[0]?.['1']?.class_type})`)
 }
 
 rmSync(SCRATCH, { recursive: true, force: true })

@@ -1,0 +1,51 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "speech.wav"
+    },
+    "_meta": {
+      "title": "Audio"
+    }
+  },
+  "2": {
+    "class_type": "Qwen3ASRLoader",
+    "inputs": {
+      "model_name": "qwen3_asr_0.6b_bf16.safetensors"
+    },
+    "_meta": {
+      "title": "ASR Model"
+    }
+  },
+  "3": {
+    "class_type": "Qwen3ASRTranscribe",
+    "inputs": {
+      "model": [
+        "2",
+        0
+      ],
+      "audio": [
+        "1",
+        0
+      ],
+      "language": "auto",
+      "context": "",
+      "max_new_tokens": 4096
+    },
+    "_meta": {
+      "title": "Transcribe"
+    }
+  },
+  "4": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Transcript"
+    }
+  }
+}

@@ -137,6 +137,46 @@ for (const id of ['flux2', 'ideogram4']) {
   }
 }
 
+// Qwen-Image LoRAs: one or two pictures go through the LoRA graph, with the frame kept (resolution 0).
+{
+  const tool = toolById('qwen-image')
+  const plan = (lora, refs) => tool.build({ ...input({ lora, seed: 7 }), refs })
+  const outfit = plan('outfit', ['me.png', 'coat.png'])
+  want(outfit.workflow === 'qwen-image/workflows/edit2_lora.api.json', `qwen outfit with two pictures -> the two-picture LoRA graph (got ${outfit.workflow})`)
+  const g = applied(outfit)
+  want(g['20'].inputs.lora_name === 'qwen-image-2.1-outfit-swap.safetensors' && g['4'].inputs.model[0] === '20', 'qwen outfit: the LoRA is loaded and sits in the model chain')
+  want(g['5'].inputs.resolution === 0, 'qwen outfit: the frame of image 1 is kept')
+  for (const [n, load] of [['images.image_1', '10'], ['images.image_2', '11']]) {
+    const fit = g[g['5'].inputs[n]?.[0]]
+    want(fit?.class_type === 'ImageScaleToTotalPixels' && fit.inputs.image[0] === load, `qwen outfit: ${n} is picture ${load}, fitted to 1 MP`)
+  }
+  want(load(plan('consistency', ['a.png']).workflow)['12']?.class_type === 'ImageScaleToTotalPixels', 'qwen: a LoRA edit at resolution 0 uses the graph that fits the picture to 1 MP')
+  want(plan('none', ['a.png', 'b.png']).workflow === 'qwen-image/workflows/edit2.api.json', 'qwen: two pictures without a LoRA keep the plain graph')
+  want(applied(plan('nextscene', ['a.png']))['5'].inputs.prompt === 'Next Scene: a red fox in snow', 'qwen next scene: the prompt starts with the trigger')
+  want(applied(plan('angles', ['a.png']))['5'].inputs.prompt === '<mva> a red fox in snow', 'qwen camera angle: the trigger comes first, with no comma')
+  want(/people and colors\. a red fox/.test(applied(plan('restore', ['a.png']))['5'].inputs.prompt), 'qwen restore: the trained prompt comes first')
+  want(applied(plan('anything2real', ['a.png']))['5'].inputs.resolution === 768, 'qwen anything2real stays at 768')
+  for (const lora of ['consistency', 'outfit', 'nextscene', 'restore', 'angles']) for (const refs of [[], ['a.png'], ['a.png', 'b.png']]) writesResolve(`qwen ${lora} with ${refs.length} picture(s)`, plan(lora, refs))
+}
+
+// Outpaint: the grey border goes only on the chosen sides, and the model sees the padded picture.
+{
+  const tool = toolById('outpaint')
+  const pads = (sides, amount) => {
+    const plan = tool.build({ prompt: '', params: { sides, amount, seed: 7 }, refs: ['a.png'] })
+    writesResolve(`outpaint ${sides}`, plan)
+    const { left, right, top, bottom } = applied(plan)['14'].inputs
+    return [left, right, top, bottom].join()
+  }
+  want(pads('wide', 256) === '256,256,0,0', 'outpaint wide pads left and right')
+  want(pads('tall', 128) === '0,0,128,128', 'outpaint tall pads top and bottom')
+  want(pads('all', 256) === '256,256,256,256', 'outpaint all pads every side')
+  const g = load('qwen-image/workflows/outpaint.api.json')
+  want(g['5'].inputs['images.image_1'][0] === '14' && g['14'].inputs.feathering === 0, 'outpaint: the model sees the padded picture with a hard edge')
+  const files = Object.values(g).flatMap((n) => [n.inputs.vae_name, n.inputs.lora_name]).filter(Boolean)
+  want(files.every((x) => [...tool.models.vae, ...tool.models.loras].includes(x)), `outpaint declares its decoder and LoRA (loads ${files.join(', ')})`)
+}
+
 rmSync(SCRATCH, { recursive: true, force: true })
 if (failures > 0) {
   console.log(`FAILED ${failures}`)

@@ -23,7 +23,7 @@
   "3": {
     "class_type": "VAELoader",
     "inputs": {
-      "vae_name": "qwen_image_vae.safetensors"
+      "vae_name": "texture_fix_vae_for_qwen_image_1_and_krea_2_bf16.safetensors"
     },
     "_meta": {
       "title": "VAE"

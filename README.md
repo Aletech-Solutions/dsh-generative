@@ -13,24 +13,29 @@ Or switch to **Canvas** and chain the tools into a flow, box by box: a prompt fe
 | Tab | Tool | Model | Takes |
 |---|---|---|---|
 | Image | Krea 2 Turbo | Krea 2 (fp8) | prompt, optional style reference image |
-| Image | Qwen-Image 2.1 | Qwen-Image 2.1 (int8) | prompt, or 1–2 images to edit; optional LoRA |
+| Image | Qwen-Image 2.1 | Qwen-Image 2.1 (int8) | prompt, or 1–2 images to edit; optional LoRA (outfit swap, next scene, consistency…) |
 | Image | FLUX.2 [dev] | FLUX.2 dev (fp8): Turbo LoRA (8 steps) or full pass (20 steps) | prompt |
 | Image | Ideogram 4 | Ideogram 4 (int8, two UNETs) | prompt; best at legible text such as posters and signs |
 | Image | Upscale image | SeedVR2 3B (GGUF) | one image |
+| Image | Outpaint | Qwen-Image 2.1 + Outpaint LoRA | one image; continues it past its edges |
 | Image | Remove background | BiRefNet | one image |
 | Video | Text to video | MiniMax H3 FastH3 (8 steps) | prompt; video comes **with audio** |
 | Video | Image to video | FastH3 or H3 FL2VA (int8) | first frame (+ optional last frame) |
-| Video | Reference to video | H3 Ref2VA (GGUF Q4_K + 4-step LoRA) | 1–2 character references |
+| Video | Reference to video | H3 Ref2VA (GGUF Q5_0 + 4-step LoRA) | 1–2 character references |
 | Video | Upscale video | SeedVR2 3B (GGUF) | one video |
-| Audio | Music | ACE-Step 1.5 turbo | style tags + optional lyrics, BPM, key, language |
+| Audio | Music | ACE-Step 1.5 XL turbo, or the lighter standard one | style tags + optional lyrics, BPM, key, language |
+| Audio | MiniMax Music 3 | MiniMax Music 3 | song description + optional lyrics, up to 5 minutes |
+| Audio | Sound effects | Stable Audio 3 | a description; effects, ambience, instrumental beds |
 | Audio | Kokoro voice | Kokoro-82M (runs on the dsh machine's CPU, no GPU) | text |
 | Audio | Voice clone | Qwen3-TTS | text + a voice sample |
+| Audio | Voice Design | Qwen3-TTS VoiceDesign | text + a description of the voice |
+| Audio | Transcribe | Qwen3-ASR 0.6B | an audio file or a video; gives text |
 | Audio | Drama 3 | Fish Drama 3 (int8) | acted dialogue, optional voice sample |
 | 3D | Text to 3D | Z-Image Turbo → TripoSplat | prompt; GLB mesh + splat + turntable |
 | 3D | Image to 3D | TripoSplat | one image |
 | Text | LLM Assistant (Canvas only) | your OpenAI-compatible LLM (section 4) | text and up to 2 images; writes prompts, lyrics, scripts, descriptions |
 
-You only need the models for the tools you use. FLUX.2 and Ideogram 4 list the files they need, so when your ComfyUI lacks one of them the tool shows **Needs models** with the missing file names, and your LLM won't put it on a board. Any other tool with missing models fails with ComfyUI's own error on its card, which names the file. Either way, the other tools keep working.
+You only need the models for the tools you use. FLUX.2, Ideogram 4, Outpaint, MiniMax Music 3, Sound effects, and the Krea 2 and Qwen-Image decoders list the files they need, so when your ComfyUI lacks one of them the tool shows **Needs models** with the missing file names, and your LLM won't put it on a board. Any other tool with missing models fails with ComfyUI's own error on its card, which names the file. Either way, the other tools keep working.
 
 <table>
 <tr>
@@ -116,7 +121,8 @@ Create `~/.dsh/generative/config.json`:
 | `comfyUrl` | `COMFY_URL` | `http://127.0.0.1:8188` | Your ComfyUI server |
 | `llmUrl` | `GENERATIVE_LLM_URL` | `http://127.0.0.1:8080/v1` | OpenAI-compatible LLM server (`/chat/completions`) for Enhance, Improve, Ask and the LLM Assistant |
 | `llmModel` | `GENERATIVE_LLM_MODEL` | *(empty: the server picks)* | The model those requests ask for. The picker on the page overrides it for your browser. Set it when the server holds several models, or when it answers a request without a model with an empty reply (vLLM does) |
-| `videoUnet` | `GENERATIVE_VIDEO_UNET` | *(empty: the workflows' own loaders)* | `gguf` loads the H3 video models as Q4 GGUF files, for a 16 GB card. See [3.6](#36-optional-gguf-video-models-for-a-16-gb-card) |
+| `audioLevel` | `GENERATIVE_AUDIO_LEVEL` | `on` | Finished speech is levelled to −16 LUFS and music to −14 LUFS, so clips in one project match. Needs ffmpeg on the dsh machine. `off` keeps files as the model made them |
+| `videoUnet` | `GENERATIVE_VIDEO_UNET` | *(empty: the workflows' own loaders)* | `gguf` loads the H3 video models as Q5 GGUF files, for a 16 GB card. See [3.6](#36-optional-gguf-video-models-for-a-16-gb-card) |
 | `outDir` | `GENERATIVE_OUT_DIR` | `<state dir>/outputs` | Where finished files are copied, one folder per day |
 | `skillsDir` | `GENERATIVE_SKILLS_DIR` | *(empty: use the bundled workflows)* | Advanced: read `<skill>/workflows/*.api.json` from your own folder instead. A workflow missing there comes from the bundled copy |
 | | `GENERATIVE_STATE_DIR` | `$DSH_HOME/generative` | Job list, uploads, canvases and this config file |
@@ -165,8 +171,8 @@ Most nodes ship with ComfyUI. Four tools need an extra pack. Install them from *
 |---|---|
 | [kijai/ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) | Reference to video (GGUF loader) |
 | [numz/ComfyUI-SeedVR2_VideoUpscaler](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler) | Upscale image, Upscale video |
-| [1038lab/ComfyUI-QwenTTS](https://github.com/1038lab/ComfyUI-QwenTTS) | Voice clone (downloads its own weights on first run) |
-| [PedroMarinhoDev/ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3) | Drama 3 |
+| [1038lab/ComfyUI-QwenTTS](https://github.com/1038lab/ComfyUI-QwenTTS) | Voice clone and Voice Design (each downloads its own weights on first run, about 4.5 GB) |
+| [PedroMarinhoDev/ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3) | Drama 3 and Transcribe |
 | [city96/ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) | Only with `videoUnet: "gguf"` ([3.6](#36-optional-gguf-video-models-for-a-16-gb-card)) |
 
 Restart ComfyUI after installing.
@@ -181,7 +187,7 @@ Put each file in the folder shown, under `ComfyUI/models/`. The quickest way to 
 | `diffusion_models` | `krea2_turbo_fp8_scaled.safetensors` | 13 GB |
 | `diffusion_models` | `krea2_turbo_int8_convrot.safetensors` (style reference only) | 13 GB |
 | `text_encoders` | `qwen3vl_4b_fp8_scaled.safetensors` | 4.9 GB |
-| `vae` | `qwen_image_vae.safetensors` | 243 MB |
+| `vae` | [`texture_fix_vae_for_qwen_image_1_and_krea_2_bf16.safetensors`](https://huggingface.co/madebyollin/texture-fix-vae-for-qwen-image-1-and-krea-2) | 254 MB |
 | `loras` | `krea2_style_reference.safetensors` (style reference only) | 436 MB |
 
 **Qwen-Image 2.1** (`workflows/qwen-image/`)
@@ -189,8 +195,15 @@ Put each file in the folder shown, under `ComfyUI/models/`. The quickest way to 
 |---|---|---|
 | `diffusion_models` | `qwen_image_2.1_int8_convrot.safetensors` | 6.8 GB |
 | `text_encoders` | `qwen3vl_8b_int8_convrot.safetensors` | 8.8 GB |
-| `vae` | `qwen_image_2.1_vae_bf16.safetensors` | 645 MB |
+| `vae` | [`texture_fix_vae_for_qwen_image_2.1_bf16.safetensors`](https://huggingface.co/madebyollin/texture-fix-vae-for-qwen-image-2.1) | 676 MB |
+| `loras` | Outpaint tool: [`qwen-image-2.1-outpaint-v2.safetensors`](https://huggingface.co/ausboss/Qwen-Image-2.1-Outpaint-LoRA) | 159 MB |
+| `loras` | optional, Outfit swap: [`Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA`](https://huggingface.co/ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA), saved as `qwen-image-2.1-outfit-swap.safetensors` | 159 MB |
+| `loras` | optional, Next scene: `next_scene_step2500.safetensors` from [akhaliq](https://huggingface.co/akhaliq/Qwen-Image-2.1-Next-Scene-LoRA), saved as `qwen-image-2.1-next-scene.safetensors` | 336 MB |
+| `loras` | optional, Restore photo: [`Qwen-Image-2.1-Restore-LoRA`](https://huggingface.co/ausboss/Qwen-Image-2.1-Restore-LoRA), saved as `qwen-image-2.1-restore.safetensors` | 159 MB |
+| `loras` | optional, Camera angle: [`Qwen-Image-2.1-Multiple-Angles-LoRA`](https://huggingface.co/akhaliq/Qwen-Image-2.1-Multiple-Angles-LoRA) v2, saved as `qwen-image-2.1-multiple-angles-v2.safetensors`. Prompt with the view, such as "front-right quarter view, elevated shot" | 319 MB |
 | `loras` | optional: `qwen-image-2.1-consistency.safetensors` and any other LoRA named in `lib/tools.js` (`QWEN_LORAS`) | |
+
+The decoder replaces the stock `qwen_image_2.1_vae_bf16.safetensors`, which leaves a fine checkerboard in flat areas. On our test images it cut that pattern by 13 to 99 times. Camera angle kept the person in a real photo but turned a drawn character into someone else, and it can drop loose objects from the scene. The outpaint, outfit and restore LoRAs use the Qwen research licence, so check it before commercial use.
 
 **FLUX.2 [dev]** (`workflows/flux2/`)
 | Folder | File | Size |
@@ -230,20 +243,38 @@ Ideogram 4 can return a flat grey frame on some seeds. The tool already avoids t
 | `vae` | `minimax_h3_audio_vae_fp32.safetensors` | 578 MB | all H3 tools |
 | `diffusion_models` | `fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors` | 21 GB | Text to video, Image to video (Fast) |
 | `diffusion_models` | `minimax_h3_fl2va_pruned_int8_convrot.safetensors` | 20 GB | Image to video (Quality) |
-| `unet` | `minimax_h3_ref2va_pruned-Q4_K.gguf` | 11 GB | Reference to video |
+| `unet` | `minimax_h3_ref2va_pruned-Q5_0.gguf` | 14 GB | Reference to video |
 | `loras` | `minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors` | 1.9 GB | Reference to video |
 
 **Music: ACE-Step 1.5** (`workflows/ace-step/`)
 | Folder | File | Size |
 |---|---|---|
-| `checkpoints` | `ace_step_1.5_turbo_aio.safetensors` | 9.4 GB |
+| `diffusion_models` | `acestep_v1.5_xl_turbo_bf16.safetensors` (XL, the default) | 10 GB |
+| `text_encoders` | `qwen_0.6b_ace15.safetensors` and `qwen_4b_ace15.safetensors` (XL) | 1.2 + 8.4 GB |
+| `vae` | `ace_1.5_vae.safetensors` (XL) | 337 MB |
+| `checkpoints` | `ace_step_1.5_turbo_aio.safetensors` (only for Model: Standard) | 10 GB |
+
+**Music: MiniMax Music 3** (`workflows/minimax-music3/`, files from [Comfy-Org/MiniMax-Music-3](https://huggingface.co/Comfy-Org/MiniMax-Music-3))
+| Folder | File | Size |
+|---|---|---|
+| `diffusion_models` | `minimax_music3_dit_fp16.safetensors` | 4.9 GB |
+| `text_encoders` | `minimax_music3_text_encoder_pruned_int8_convrot.safetensors` | 9.2 GB |
+| `vae` | `minimax_music3_dav.safetensors` | 217 MB |
+
+Its community licence asks commercial products to show the name "MiniMax-Music3", and large companies to ask for permission.
+
+**Sound effects: Stable Audio 3** (`workflows/stable-audio3/`, files from [Comfy-Org/stable-audio-3](https://huggingface.co/Comfy-Org/stable-audio-3), Stability community licence)
+| Folder | File | Size |
+|---|---|---|
+| `checkpoints` | `stable_audio_3_medium_base.safetensors` | 9.2 GB |
+| `text_encoders` | `t5gemma_b_b_ul2.safetensors` | 1.2 GB |
 
 **Drama 3** (`workflows/drama3-tts/`)
 | Folder | File | Size |
 |---|---|---|
 | `diffusion_models` | `drama3_int8experts_bf16.safetensors` | 37 GB |
 | `vae` | `drama3_codec.safetensors` | 1.5 GB |
-| `asr` | `qwen3_asr_0.6b_bf16.safetensors` (only to transcribe a voice sample) | 1.5 GB |
+| `asr` | `qwen3_asr_0.6b_bf16.safetensors` (to transcribe a voice sample, and for Transcribe) | 1.5 GB |
 
 **3D: TripoSplat** (`workflows/triposplat-3d/`)
 | Folder | File | Size | Used by |
@@ -264,17 +295,17 @@ Open **Generative** in dsh, pick **Krea 2 Turbo**, type a prompt and press **Gen
 
 ### 3.6 Optional: GGUF video models for a 16 GB card
 
-The H3 video workflows name int8 models of 20–21 GB. ComfyUI can run them on a 16 GB card by offloading part of the model to system RAM, which needs plenty of RAM and is slower. The same pruned models also exist as Q4 GGUF files of 10.6–12.7 GB, which fit in VRAM. To use them:
+The H3 video workflows name int8 models of 20–21 GB. ComfyUI can run them on a 16 GB card by offloading part of the model to system RAM, which needs plenty of RAM and is slower. The same pruned models also exist as Q5 GGUF files. The two `Q5_0` files are 13.9 GB and fit in VRAM; the FastH3 one is 16.3 GB, so a 16 GB card still offloads a little of it. To use them:
 
 1. Install [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF).
-2. Put these files in `ComfyUI/models/unet/`: `fastvideo_fasth3_8step_v2_pruned-Q4_K_M.gguf` (Text to video, Image to video Fast), `minimax_h3_fl2va_pruned-Q4_K.gguf` (Image to video Quality) and `minimax_h3_ref2va_pruned-Q4_K.gguf` (Reference to video, which uses it already).
+2. Put these files in `ComfyUI/models/unet/`: `fastvideo_fasth3_8step_v2_pruned-Q5_K_M.gguf` (Text to video, Image to video Fast), `minimax_h3_fl2va_pruned-Q5_0.gguf` (Image to video Quality) and `minimax_h3_ref2va_pruned-Q5_0.gguf` (Reference to video, which uses it already).
 3. Set `"videoUnet": "gguf"` in `config.json` (or `GENERATIVE_VIDEO_UNET=gguf`) and restart dsh.
 
 Before each video job, the plugin swaps those loaders for ComfyUI-GGUF's `UnetLoaderGGUF`, so one node pack serves every video tool. Image, audio and 3D graphs are left alone. Without the setting, every graph goes to ComfyUI unchanged.
 
 ## 4. Optional: Enhance with a local LLM
 
-Enhance turns a rough idea into the prompt format each tool wants: the block format for H3 video, an edit instruction for Qwen with references, tags plus lyrics for ACE-Step, and stage cues for Drama 3. The same server powers the canvas: the LLM Assistant box, **Improve** and the **Ask** bar. Any OpenAI-compatible server works; the Ask bar also needs tool calls, which llama.cpp turns on with `--jinja`. With llama.cpp and a vision model:
+Enhance turns a rough idea into the prompt format each tool wants: the block format for H3 video, an edit instruction for Qwen with references, tags plus lyrics for ACE-Step, a three-part caption plus lyrics for MiniMax Music 3, and stage cues for Drama 3. For every speech tool it also writes numbers, dates, prices and abbreviations out as words. The same server powers the canvas: the LLM Assistant box, **Improve** and the **Ask** bar. Any OpenAI-compatible server works; the Ask bar also needs tool calls, which llama.cpp turns on with `--jinja`. With llama.cpp and a vision model:
 
 ```sh
 llama-server -m Qwen3-VL-8B-Instruct-Q4_K_M.gguf --mmproj mmproj-Qwen3-VL-8B-Instruct-f16.gguf \

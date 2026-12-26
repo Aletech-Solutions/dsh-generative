@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Outpaint** image tool: continues a picture 128 or 256 px past its left and right, its top and bottom, or all four edges, with Qwen-Image 2.1 and the Outpaint LoRA.
+- **Outfit swap**, **Next scene**, **Restore photo** and **Camera angle** LoRAs in Qwen-Image 2.1. Outfit swap takes the person as image 1 and the clothes as image 2.
+
+- **MiniMax Music 3** tool: complete songs up to 5 minutes from a description and lyrics, or instrumentals. Enhance writes the three-part caption the model reads and separates it from the lyrics.
+- **Sound effects** tool: effects, ambience and instrumental beds with Stable Audio 3.
+- **Voice Design** tool: describe a voice and it reads your script. Feed the result to Voice Clone to keep that voice.
+- **Transcribe** tool: speech or singing to text, from audio or video. On the canvas its text feeds any prompt.
+- **Even loudness.** Finished speech is levelled to −16 LUFS and music to −14 LUFS. Our older speech files ranged from −14 to −23. `audioLevel: "off"` turns it off.
+- LLM Assistant tasks: song caption, acted dialogue, make it speakable, voice description, sound effect prompt, summarise. Translate now also goes into a language you name.
+
+### Changed
+
+- **ACE-Step uses the XL turbo model.** Pick **Standard** under Model to keep using the all-in-one checkpoint.
+- **Enhance on speech tools** writes numbers, dates, prices, units and abbreviations as words, in the script's language.
+- **Qwen-Image 2.1 decodes with the texture-fix VAE.** The stock VAE leaves a fine checkerboard in flat areas. Download `texture_fix_vae_for_qwen_image_2.1_bf16.safetensors` before you update; without it the Qwen tools show **Needs models**.
+- **Krea 2 decodes with its texture-fix VAE** too: `texture_fix_vae_for_qwen_image_1_and_krea_2_bf16.safetensors`. The same warning applies.
+- Edits with a Qwen LoRA keep the frame of the first picture, fitted to 1 megapixel.
+- **MiniMax H3 GGUF files are Q5** instead of Q4: Reference to video by default, and the other H3 video tools with `videoUnet: "gguf"`.
+
+### Fixed
+
+- A LoRA chosen with two pictures was silently ignored. It is now applied.
+
 ## 0.3.0 (2026-12-17)
 
 Items marked *(wizardeur)* were found and first fixed in

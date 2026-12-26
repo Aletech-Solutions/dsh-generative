@@ -23,7 +23,7 @@
   "3": {
     "class_type": "VAELoader",
     "inputs": {
-      "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      "vae_name": "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors"
     },
     "_meta": {
       "title": "VAE"
@@ -67,7 +67,11 @@
         0
       ],
       "images.image_1": [
-        "10",
+        "12",
+        0
+      ],
+      "images.image_2": [
+        "13",
         0
       ]
     },
@@ -128,7 +132,7 @@
         "8",
         0
       ],
-      "filename_prefix": "qwen_image_21_edit_lora"
+      "filename_prefix": "qwen_image_21_edit2_lora"
     },
     "_meta": {
       "title": "Save"
@@ -141,11 +145,50 @@
         "1",
         0
       ],
-      "lora_name": "qwen-image-2.1-consistency.safetensors",
+      "lora_name": "qwen-image-2.1-outfit-swap.safetensors",
       "strength_model": 1.0
     },
     "_meta": {
       "title": "Lora"
+    }
+  },
+  "12": {
+    "class_type": "ImageScaleToTotalPixels",
+    "inputs": {
+      "image": [
+        "10",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "megapixels": 1.0,
+      "resolution_steps": 32
+    },
+    "_meta": {
+      "title": "Fit to 1 MP"
+    }
+  },
+  "11": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "example.png"
+    },
+    "_meta": {
+      "title": "Load Image 2"
+    }
+  },
+  "13": {
+    "class_type": "ImageScaleToTotalPixels",
+    "inputs": {
+      "image": [
+        "11",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "megapixels": 1.0,
+      "resolution_steps": 32
+    },
+    "_meta": {
+      "title": "Fit image 2 to 1 MP"
     }
   }
 }

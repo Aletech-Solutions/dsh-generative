@@ -32,12 +32,13 @@ mkdirSync(SKILLS, { recursive: true })
 let failures = 0
 const want = (cond, msg) => { if (cond) return; failures += 1; console.log(`MISMATCH ${msg}`) }
 
-// A fake ComfyUI that has everything FLUX.2 needs and only part of Ideogram 4.
+// A fake ComfyUI that has everything the declared tools need and only part of Ideogram 4.
 const LISTS = {
-  diffusion_models: ['flux2_dev_fp8mixed.safetensors', 'ideogram4_int8_convrot.safetensors', 'sub/ideogram4_unconditional_int8_convrot.safetensors'],
-  text_encoders: ['mistral_3_small_flux2_fp8.safetensors'],
-  vae: ['flux2-vae.safetensors'],
-  loras: [],
+  diffusion_models: ['flux2_dev_fp8mixed.safetensors', 'ideogram4_int8_convrot.safetensors', 'sub/ideogram4_unconditional_int8_convrot.safetensors', 'minimax_music3_dit_fp16.safetensors'],
+  text_encoders: ['mistral_3_small_flux2_fp8.safetensors', 'minimax_music3_text_encoder_pruned_int8_convrot.safetensors', 't5gemma_b_b_ul2.safetensors'],
+  vae: ['flux2-vae.safetensors', 'minimax_music3_dav.safetensors', 'texture_fix_vae_for_qwen_image_1_and_krea_2_bf16.safetensors', 'texture_fix_vae_for_qwen_image_2.1_bf16.safetensors'],
+  loras: ['qwen-image-2.1-outpaint-v2.safetensors'],
+  checkpoints: ['stable_audio_3_medium_base.safetensors'],
 }
 const posted = []
 globalThis.fetch = async (url, init = {}) => {

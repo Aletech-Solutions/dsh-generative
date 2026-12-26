@@ -1,7 +1,7 @@
 {
  "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_2.1_int8_convrot.safetensors", "weight_dtype": "default"}, "_meta": {"title": "Model"}},
  "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_8b_int8_convrot.safetensors", "type": "qwen_image", "device": "default"}, "_meta": {"title": "Text Encoder"}},
- "3": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_2.1_vae_bf16.safetensors"}, "_meta": {"title": "VAE"}},
+ "3": {"class_type": "VAELoader", "inputs": {"vae_name": "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors"}, "_meta": {"title": "VAE"}},
  "4": {"class_type": "QwenImage21Cache", "inputs": {"model": ["1", 0], "device": "auto", "dtype": "default"}, "_meta": {"title": "Cache"}},
  "5": {"class_type": "TextEncodeQwenImage21", "inputs": {"clip": ["2", 0], "prompt": "a red fox sitting in fresh snow at dawn, soft golden light, detailed fur, photo", "negative_prompt": "", "resolution": 1024, "vae": ["3", 0]}, "_meta": {"title": "Prompt"}},
  "6": {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}, "_meta": {"title": "Size"}},
